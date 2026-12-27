@@ -1,0 +1,5 @@
+node_modules/
+main.js
+*.tgz
+data.json
+.env*
