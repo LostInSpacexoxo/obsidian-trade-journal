@@ -2,7 +2,7 @@
   "id": "obsidian-trade-journal",
   "name": "Trade Journal",
   "version": "0.1.0",
-  "minAppVersion": "1.5.0",
+  "minAppVersion": "1.5.7",
   "description": "Import fills, fees and funding into daily Markdown notes with per-currency PnL.",
   "author": "Trade Journal contributors",
   "isDesktopOnly": true
