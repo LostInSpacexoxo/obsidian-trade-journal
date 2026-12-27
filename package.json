@@ -19,7 +19,7 @@
     "coinbase-api": "1.6.0",
     "decimal.js": "10.6.0",
     "esbuild": "0.28.2",
-    "eslint": "9.39.5",
+    "eslint": "10.17.0",
     "gateio-api": "1.9.0",
     "kucoin-api": "2.8.1",
     "nock": "15.0.7",
