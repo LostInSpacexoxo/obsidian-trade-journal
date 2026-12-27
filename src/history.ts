@@ -73,6 +73,12 @@ async function pages<T, C>(
   }
   throw Error("Too many pages");
 }
+function nextId(length: number, id?: string) {
+  if (length < 100) return null;
+  check(id);
+  return id;
+}
+
 function offsetPages<T>(limit: number, read: (offset: number) => Promise<T[]>) {
   return pages(0, async (offset) => {
     const items = await read(offset);
@@ -136,7 +142,10 @@ const kucoin: Reader = async (account, { start, end }) => {
       currentPage,
       pageSize: 100,
     });
-    check(Number.isInteger(data.totalPage));
+    check(
+      Number.isInteger(data.totalPage) &&
+        (data.totalPage === 0 || data.currentPage === currentPage),
+    );
     return {
       items: data.items,
       next: currentPage < data.totalPage ? currentPage + 1 : null,
@@ -149,6 +158,7 @@ const kucoin: Reader = async (account, { start, end }) => {
       offset,
       maxCount: 100,
     });
+    check(typeof data.hasMore === "boolean");
     return {
       items: data.dataList,
       next: data.hasMore ? offset + data.dataList.length : null,
@@ -268,7 +278,12 @@ const htx: Reader = async (account, { start, end }) => {
     mar_acct: "USDT",
     type: "30,31",
   });
-  check(fills.data.length < 50 && payments.data.length < 50);
+  check(
+    fills.code === 200 &&
+      payments.code === 200 &&
+      fills.data.length < 50 &&
+      payments.data.length < 50,
+  );
   const rows: Entry[] = fills.data.map((x) => ({
     venue: "htx",
     market: x.contract_code,
@@ -369,7 +384,11 @@ const bybit: Reader = async (account, { start, end }) => {
       limit: 50,
       cursor: cursor || undefined,
     });
-    check(data.retCode === 0);
+    check(
+      data.retCode === 0 &&
+        (data.result.list.length < 50 ||
+          typeof data.result.nextPageCursor === "string"),
+    );
     return { items: data.result.list, next: data.result.nextPageCursor };
   });
   const rows: Entry[] = [];
@@ -387,7 +406,9 @@ const bybit: Reader = async (account, { start, end }) => {
         fee: negative(x.fee),
         pnl: decimal(x.cashFlow).toFixed(),
       });
-    if (x.funding && decimal(x.funding).isZero() === false)
+    if (x.type === "SETTLEMENT" && x.cashFlow && !decimal(x.cashFlow).isZero())
+      rows.push({ ...base, kind: "PnL", pnl: x.cashFlow });
+    if (x.funding && !decimal(x.funding).isZero())
       rows.push({ ...base, kind: "Funding", funding: x.funding });
   }
   return rows;
@@ -409,7 +430,7 @@ const okx: Reader = async (account, { start, end }) => {
       ...query,
       after: cursor || undefined,
     });
-    return { items, next: items.length === 100 ? items[99].billId : null };
+    return { items, next: nextId(items.length, items.at(-1)?.billId) };
   });
   const payments = await pages("", async (cursor) => {
     const items = await client.getBillsArchive({
@@ -417,7 +438,7 @@ const okx: Reader = async (account, { start, end }) => {
       type: "8",
       after: cursor || undefined,
     });
-    return { items, next: items.length === 100 ? items[99].billId : null };
+    return { items, next: nextId(items.length, items.at(-1)?.billId) };
   });
   const rows: Entry[] = fills.map((x) => ({
     venue: "okx",
@@ -453,7 +474,7 @@ const bitget: Reader = async (account, { start, end }) => {
     });
     return {
       items: data.fillList,
-      next: data.fillList.length === 100 ? data.endId : null,
+      next: nextId(data.fillList.length, data.endId),
     };
   });
   const payments = await pages("", async (cursor) => {
@@ -464,7 +485,7 @@ const bitget: Reader = async (account, { start, end }) => {
     });
     return {
       items: data.bills,
-      next: data.bills.length === 100 ? data.endId : null,
+      next: nextId(data.bills.length, data.endId),
     };
   });
   const rows: Entry[] = [];

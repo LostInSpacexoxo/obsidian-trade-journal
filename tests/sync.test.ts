@@ -62,3 +62,33 @@ test("rejects invalid accounts before reading and keeps errors out of the vault"
   assert.equal(vault.notes.size, 0);
   assert.equal(vault.getFolderByPath(), null);
 });
+
+test("a later failed venue cannot overwrite a previously imported day", async () => {
+  const vault = memoryVault();
+  const path = await sync(vault, date, settings, async () => []);
+  const previous = vault.notes.get(path);
+  const clicked = {
+    ...settings,
+    kraken: { ...settings.hyperliquid!, secret: "placeholder" },
+  };
+  const visited: string[] = [];
+  await assert.rejects(
+    sync(vault, date, clicked, async (venue) => {
+      visited.push(venue);
+      if (venue === "hyperliquid") throw Error("rejected");
+      return [
+        {
+          time: Date.parse(date),
+          venue,
+          kind: "Funding",
+          market: "BTC",
+          currency: "USD",
+          funding: "5",
+        },
+      ];
+    }),
+    /hyperliquid/,
+  );
+  assert.deepEqual(visited, ["kraken", "hyperliquid"]);
+  assert.equal(vault.notes.get(path), previous);
+});

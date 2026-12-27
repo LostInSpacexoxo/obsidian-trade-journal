@@ -354,3 +354,35 @@ test("stop on repeated cursor", async () => {
     .reply(200, { retCode: 0, result: { list: [{}], nextPageCursor: "same" } });
   await assert.rejects(pull("bybit", account("bybit"), period(date)));
 });
+
+test("Bybit settlement adds session PnL and funding once, excluding transfers", async () => {
+  const list = [
+    { type: "SETTLEMENT", cashFlow: "4.25", funding: "-0.8" },
+    { type: "TRANSFER_IN", cashFlow: "1200", funding: "" },
+  ].map((x) => ({
+    ...x,
+    currency: "USDC",
+    symbol: "BTCPERP",
+    transactionTime: ms,
+  }));
+  nock("https://api.bybit.com")
+    .get("/v5/account/transaction-log")
+    .query(true)
+    .reply(200, { retCode: 0, result: { list, nextPageCursor: "" } });
+  const note = render(
+    date,
+    await pull("bybit", account("bybit"), period(date)),
+  );
+  assert.match(note, /USDC \| 4.25 \| 0 \| -0.8 \| 3.45/);
+});
+
+test("an incomplete full page cannot be mistaken for a complete day", async () => {
+  nock("https://www.okx.com")
+    .get("/api/v5/trade/fills-history")
+    .query(true)
+    .reply(200, { code: "0", msg: "", data: Array(100).fill({}) });
+  await assert.rejects(
+    pull("okx", account("okx"), period(date)),
+    /Incomplete history/,
+  );
+});
