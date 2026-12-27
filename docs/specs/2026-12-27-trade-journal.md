@@ -18,3 +18,9 @@ A configured venue can populate a dated Markdown note from SDK history. Repeated
 ## Test plan
 
 Exercise SDK requests against local fixtures, including failure and pagination cases. Check Markdown, arithmetic and vault writes. Run typecheck, lint, offline tests and build. Pack, scan and install in isolation. Provide a separately gated keyless public smoke test reporting each venue.
+
+## Implementation scope
+
+The release covers the derivatives account types in the README. KuCoin, HTX and Binance take a single configured contract. The other readers use the documented account or settlement scope. Reject a potentially truncated day on readers with a fixed result cap. A refresh replaces the complete generated section for the selected venues.
+
+The production access prohibition limits verification to mocked SDK requests, including the public probe paths. The live command remains opt-in.
